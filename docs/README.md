@@ -20,6 +20,7 @@
 
 ## 全组交付物
 
+- [关系模型（报告第 3 部分）](RELATIONAL_MODEL.md)：27 张表的主键、候选键、函数依赖、3NF 判定、受控冗余与完整性约束；对应当前 PostgreSQL DDL，用于报告与答辩。
 - [全组合库 27 表](../data/final/README.md)：`data/final/IBA6151_Integrated.sqlite`、全局 ERD、系统说明（中/英 PDF）。
 - 第四板块数据交付见 [2026-11-20 数据实现说明](2026-11-20_第四板块数据实现说明.md)。
 
