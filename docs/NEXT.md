@@ -1,12 +1,16 @@
 # IBA6151 Next Actions
 
 **Current status:** Implementation phase — see [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)  
-**Last updated:** 2026-11-26
+**Last updated:** 2026-11-29
 
 > 执行层面的排期、门禁、WBS 与分工已迁移到 [开发流程、里程碑与分工](DEVELOPMENT_PLAN.md)。
 > 本文件保留需求边界与后续实施积压，不再作为排期依据。
 
-## Current collaboration stage
+## Current DBMS handover
+
+Verify the [revised PostgreSQL runbook](POSTGRES_RUNBOOK.md) on the team’s demonstration setup. Revision 3 enforces asset protection during an actual rental and freezes confirmed contract terms. Confirmation-time eligibility checks and the module-3 retest restrictions remain in the [rule matrix](POSTGRES_RULES.md). The following assignment notes describe the earlier requirements stage.
+
+## Initial collaboration stage
 
 The current five-person assignment covers business analysis, data collection,
 label/rule definitions, and local ER/EER models only. Database implementation is

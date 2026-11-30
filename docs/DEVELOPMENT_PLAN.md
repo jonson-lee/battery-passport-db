@@ -63,30 +63,45 @@ DBMS 交付物必须同时满足以下六条，缺一条都不算完成：
 battery-passport-db/
 ├── docs/
 │   ├── DEVELOPMENT_PLAN.md     # 本文件：DBMS 交付范围
-│   └── POSTGRES_RUNBOOK.md     # 新增：安装、重建、校验、排错
+│   ├── RELATIONAL_MODEL.md     # 27 表关系模型：键、函数依赖、范式与约束
+│   └── POSTGRES_RUNBOOK.md     # 安装、重建、校验、排错
 ├── sql/
 │   ├── section4_*.sql          # 现有 SQLite 版，只读参考
 │   └── postgres/
-│       ├── 00_schema.sql       # 27 表（列/类型/键）
+│       ├── 00_schema.sql       # psql 入口，按依赖建表、约束、视图、索引
 │       ├── 01_upstream.sql     # 第①–③板块 16 表
 │       ├── 02_module4.sql      # 第④板块 7 表
-│       ├── 03_constraints.sql  # PK/FK/UNIQUE/CHECK/EXCLUDE
-│       ├── 04_triggers.sql     # 仅保留必须过程化的规则
+│       ├── 02_module5.sql      # 第⑤板块 4 表，在模块④之后执行
+│       ├── 03_constraints.sql  # 跨模块外键与组目标 CHECK
+│       ├── 04_assessment_integrity.sql  # 最佳匹配与评估引用
+│       ├── 04_pack_integrity.sql        # 放行证据桥与维护子类型
+│       ├── 04_lease_events.sql          # 交接/归还事实与只追加
+│       ├── 04_contract_terms.sql        # 合同冻结、关单与预约
+│       ├── 04_occupied_pack.sql         # 出租期间资产保护
 │       ├── 05_views.sql        # 14 视图
-│       ├── 06_indexes.sql
-│       ├── 07_roles.sql
+│       ├── 06_indexes.sql      # 业务索引
+│       ├── 07_roles.sql        # 3 个角色
+│       ├── 08_upgrade_from_20261129.sql  # 旧库事务升级
+│       ├── 09_upgrade_from_r2.sql
 │       ├── 90_negative_tests.sql
+│       ├── 91_pack_integrity_tests.sql
+│       ├── 93_as_of_tests.sql
 │       └── queries/q01–q06.sql
 ├── scripts/
 │   ├── pg_import.py            # SQLite final → PG（COPY）
+│   ├── pg_verify_integrity.py  # 六类完整性回归和双连接租约验收
+│   ├── pg_verify_views.py      # 与 SQLite 逐个核对 14 个视图
+│   ├── pg_verify_queries.py    # 对照 q01–q06 的默认演示结果
 │   ├── pg_validate.py          # 40 项 P0 校验
-│   ├── pg_rebuild.sh           # 清库 → 建模式 → 导入 → 校验
+│   ├── pg_rebuild.sh           # 空库 → 建模式 → 导入 → 完整性验收
 │   └── demo_concurrency.py     # 两会话抢同一租约
 └── data/final/                 # 27 表参考库（只读事实源）
 ```
 
 **命名**：SQL 两位序号；查询 `q01_资产追溯.sql`；分支 `feat/pg-schema`、`data/pg-import`、`db/constraints`。
 **数据规则**：`data/raw/`、`data/part3_handover/`、`*.zip` 不入库；数据库日志文件不入库。
+
+PostgreSQL 使用 `public` 中的小写标识符，沿用 SQLite 的拼写。例如 `DiagnosticTest` 在 PostgreSQL 目录中登记为 `diagnostictest`。`00_schema.sql` 启用 `btree_gist`，依次创建各模块的表、添加跨模块外键并创建视图。执行角色需要有权在目标库创建该扩展。
 
 ---
 
@@ -135,7 +150,7 @@ battery-passport-db/
 | M0-03 | 模式冻结 | `00_schema.sql`（27 表） | M0-01 | 1.0 | P1 | 11/27 |
 | DB-01 | 上游 16 表 DDL | `01_upstream.sql` | M0-03 | 2.0 | P2 | 11/29 |
 | DB-02 | 模块④ 7 表 DDL | `02_module4.sql` | M0-03 | 1.0 | P1 | 11/29 |
-| DB-03 | 44 触发器分诊与重构 | `03_constraints.sql` + `04_triggers.sql` + 分诊表 | DB-01, DB-02 | 2.5 | P1 2.0 / P3 0.5 | 12/02 |
+| DB-03 | 44 触发器分诊与重构 | `03_constraints.sql` + `04_*.sql` + 分诊表 | DB-01, DB-02 | 2.5 | P1 2.0 / P3 0.5 | 12/02 |
 | DB-04 | 14 视图 + 6 条查询 | `05_views.sql` + `queries/q01–q06` | DB-01, DB-02 | 0.75 | P3 | 12/02 |
 | DB-05 | 索引与角色 | `06_indexes.sql`、`07_roles.sql` | DB-04 | 0.5 | P2 | 12/03 |
 | DB-06 | 并发/事务演示 | `demo_concurrency.py` + 输出记录 | DB-03 | 0.5 | P3 | 12/03 |
@@ -245,11 +260,11 @@ battery-passport-db/
 
 | 类型 | 期望 | 检查 |
 |---|---|---|
-| 表 | 27 | `select count(*) from information_schema.tables where table_schema='public'` |
+| 表 | 27 | `select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'` |
 | 视图 | 14 | `information_schema.views` |
 | 触发器 | 分诊后保留的数量 | `information_schema.triggers` |
-| 索引 | 59（或说明增减） | `pg_indexes` |
-| 角色 | 3 | `\du` |
+| 索引 | 60，构成见运行手册 | `pg_indexes` |
+| 角色 | 3，可在专用库单独启用 | `\du` |
 
 ### 10.2 40 项 P0 校验（分组）
 
@@ -274,6 +289,8 @@ battery-passport-db/
 | q06 | 单元生命周期时间线 | 窗口函数 |
 
 ### 10.4 负例测试（至少 5 条）
+
+已实现的六类完整性验收见 [`pg_verify_integrity.py`](../scripts/pg_verify_integrity.py)，运行方法见附录 B。
 
 1. 同组同位置插入重叠成员 → `EXCLUDE` 拒绝
 2. 引用不存在的单元组包 → 外键拒绝
@@ -331,6 +348,8 @@ Closes #<issue>
 | `PRAGMA foreign_keys = ON` | 删除 | PG 始终开启 |
 | `datetime('now')` | `now()` | 统一时区 |
 
+`lifecycle_event.occurred_at` 和 `lifecycle_event.recorded_at` 的历史值中有一部分未带偏移。按源库租赁规则，这些值以 `Asia/Shanghai` 解释。导入时显式补 `+08:00`，或在导入事务中设置该时区。`battery_unit_source.verified_at` 在源库只记录日期，对应 `date`。
+
 **触发器分诊纪律**：每条先回答“能不能用约束表达”。能，改约束并写反例；不能，才写 `PL/pgSQL` 并在文件头注明理由。
 
 ## 附录 B 环境命令
@@ -340,10 +359,61 @@ brew install --cask postgres-app
 createdb iba6151
 psql -d iba6151 -c "select version();"
 
-psql -v ON_ERROR_STOP=1 -d iba6151 -f sql/postgres/00_schema.sql
-python scripts/pg_validate.py --database-url "$DATABASE_URL"
+psql -v ON_ERROR_STOP=1 --single-transaction -d iba6151 -f sql/postgres/00_schema.sql
+```
+
+### G1 全量导入
+
+在仓库根目录运行以下命令，使用一个新建的测试库。把 `your_postgres_role` 替换成本地数据库账号，并用同一角色建表和导入。导入需要表所有者权限来重置标识序列。
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+python3.11 -m pip install -r requirements.txt
+
+unset DATABASE_URL
+export PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=iba6151_g1 PGUSER=your_postgres_role
+createdb "$PGDATABASE"
+psql -v ON_ERROR_STOP=1 --single-transaction -f sql/postgres/00_schema.sql
+python3.11 scripts/pg_import.py --dry-run
+python3.11 scripts/pg_import.py
+```
+
+导入目标必须已建好 27 张表且每张表为空。脚本默认只读打开 `data/final/IBA6151_Integrated.sqlite`，也可通过 `--source PATH` 指定同结构的源库。连接参数按 `--database-url`、`DATABASE_URL`、PostgreSQL 的 `PG*` 环境变量依次取值。采用 `PG*` 时需显式设置 `PGDATABASE`。
+
+脚本锁定目标表后，按 PostgreSQL 中立即校验的外键排列导入顺序。电池组和租赁明细先于引用它们的生命周期事件导入。评估的资格键由 PostgreSQL 生成，放行证据的电池组和组成时点由触发器从放行记录填充。
+
+脚本在同一事务内导入数据、校验延迟约束和逐表行数，并重置标识序列。合同和明细可在同一事务中写入，确认合同的有效明细与预约冲突在事务结束前校验。`--dry-run` 完成检查后回滚，正式导入成功后提交。
+
+### PostgreSQL 完整性验收
+
+在上一步已导入整合快照的隔离测试库运行，沿用建库和导入角色。
+
+```bash
+python3.11 scripts/pg_verify_integrity.py --database "$PGDATABASE"
+```
+
+`--database` 使用其他 `PG*` 连接设置，也可改用 `--database-url` 明确传入连接串。验收覆盖生命周期引用、安装区间、成员资格、放行证据、确认合同明细及租约重叠。单连接检查回滚每条用例。双连接检查会确认第二笔事务等待第一笔，随后验证第一笔提交后第二笔收到重叠错误，并删除本轮测试的租约和明细。任一检查失败时脚本退出码为 1。
+
+### 视图结果核对
+
+```bash
+python3.11 scripts/pg_verify_views.py --database "$PGDATABASE"
+```
+
+核对 14 个视图的名称、列顺序和全部结果行，保留重复行并统一时间戳表示。租赁视图沿用整合库的演示时点 `2026-11-22 12:00:00+08:00`。
+
+### 一键重建与验收
+
+创建一个空数据库，激活已安装 `requirements.txt` 的虚拟环境，并确保 `psql` 在 `PATH` 中。导出 `PGHOST`、`PGPORT`、`PGUSER` 和目标 `PGDATABASE` 后，在仓库根目录运行：
+
+```bash
 bash scripts/pg_rebuild.sh
 ```
+
+也可用 `DATABASE_URL` 指定连接。它提供的连接参数优先于对应的 `PG*` 设置。脚本默认使用 `python3`，可用 `PG_REBUILD_PYTHON` 指定虚拟环境的解释器。
+
+脚本依次在空库创建表、视图和索引，导入并分析全量数据，再执行 40 项校验、视图核对、q01–q06、SQL 负例和并发验收。发现已有对象时，脚本在建表前退出。阶段出错会立即停止。建表已完成后，如需从头重试，请创建新的空库。完整步骤、已知规则缺口和独立权限配置见 [运行手册](POSTGRES_RUNBOOK.md)。
 
 `.env.example`：
 

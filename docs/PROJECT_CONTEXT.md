@@ -1,10 +1,12 @@
 # IBA6151 Group Project Context
 
 **Status:** Go — topic and evidence boundary locked  
-**Last updated:** 2026-11-06
+**Last updated:** 2026-11-29
 **Course:** IBA6151 Database Management, Fall 2026
 
 **Implementation DBMS:** PostgreSQL
+
+The integrated implementation covers 27 relations across five modules. The November 29 revisions validate effective handovers, composition-specific inspection evidence, typed maintenance and the selected diagnostic comparison. An actual rental protects its pack owner and members, and confirming a contract freezes the parties, project, pack assignments and planned dates. See the [runbook](POSTGRES_RUNBOOK.md) for replay, historical query semantics, and the upgrade path from the previous delivery.
 
 **Course-based database classification:** Centralized, multiuser workgroup, operational, relational database
 

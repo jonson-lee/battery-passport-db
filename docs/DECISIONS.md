@@ -1,6 +1,6 @@
 # IBA6151 Project Decisions
 
-**Last updated:** 2026-11-06
+**Last updated:** 2026-11-29
 
 ## D-001 — Project direction
 
@@ -127,6 +127,14 @@ No logical schema, DDL, data import, external upload or submission is included.
 **阅读与标注约定（2026-11-06 用户要求）：** 第四板块图稿采用中文名在前、英文标识在后的双语实体和属性标签，联系及说明统一用中文；配套建模说明也使用中文。此轮只调整呈现语言，不改变实体数量或模型规则。
 
 2026-11-12 起，第四板块组内讨论用 Mermaid 代码块维护关系图。按共享实体的英文标识合并，待定接口及会议结论记录在工作稿中。[合图工作稿](diagrams/module4_2026-11-06/第四部分合图工作稿.md)
+
+## D-018 — PostgreSQL integrity revision (2026-11-29)
+
+The 27-table integration remains the data exchange boundary. An assessment references the selected match. An installation records the source for that pack, and maintenance uses a typed lifecycle key. Release decisions and their inspection evidence can be recorded in one transaction. An allowed decision requires at least one passing inspection at the specified composition and order. A handover is a dated, append-only fact with a matching detail; pack-level serialization guards actual occupancy across contracts. Historical lease queries apply a cutoff to occurrence and recording, including corrections. The raw curve-column assignment lists remain part of the source snapshot. The [rule matrix](POSTGRES_RULES.md) records remaining workflow differences.
+
+## D-019 — Formal contracts and occupied packs (2026-11-29)
+
+A lease contract starts in draft. Confirmation fixes its parties, project, evidence references and line-level pack and planned rental dates. Cancellation of unused lines and closure after fulfilment keep their own timestamps. The first confirmation also locks the referenced project operator and purpose. Ownership and its verification status are protected while a pack is out. Membership changes are checked against the actual handover and return history, including corrections. A replacement can take effect exactly at return. The importer replays the contract lifecycle using the ordinary write rules. [Implementation and upgrade instructions](POSTGRES_RUNBOOK.md)
 
 ## Open decisions
 

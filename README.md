@@ -5,14 +5,14 @@
 >
 > 面向小型储能运营商的电池护照与二次利用资格租赁数据库设计。IBA6151《数据库管理》小组课程项目。
 
-**Status (2026-11-26) | 当前状态** — Conceptual design and all five module data snapshots are complete.
-The final integrated database (`data/final/IBA6151_Integrated.sqlite`) contains **27 tables, 14 views,
-44 triggers and 59 indexes**. PostgreSQL implementation is the only active track; see the
-[DBMS delivery plan](docs/DEVELOPMENT_PLAN.md). Report, slides, presentation rehearsal and the web app are deferred until the database passes its 2026-12-04 gate. The SQLite snapshots remain
-the data-stage handover and the demo fallback if the PostgreSQL port misses its 2026-11-30 gate.
+**Status (2026-11-29) | 当前状态** — The PostgreSQL implementation rebuilds from the SQLite
+baseline into **27 tables, 32,691 rows, 14 views, and 60 indexes**. The rebuild checks the
+snapshot, runs six demo queries, and tests concurrent reservations, handovers, release evidence,
+pack membership changes and contract confirmation.
+See the [runbook](docs/POSTGRES_RUNBOOK.md) and [rule migration notes](docs/POSTGRES_RULES.md).
 
-> 概念设计与五个板块的数据快照已完成，全组合库为 27 表 / 14 视图 / 44 触发器。PostgreSQL 实施是当前主线，
-> 排期与分工见[开发计划](docs/DEVELOPMENT_PLAN.md)；SQLite 快照保留为数据阶段交接物与演示兜底。
+> PostgreSQL 实现已通过隔离库重建与验收。SQLite 整合快照提供数据基线，全库运行步骤与演示结果见
+> [验收手册](docs/POSTGRES_RUNBOOK.md)。上一版 PostgreSQL 库可通过手册中的事务升级保留已有业务数据。
 
 ---
 
@@ -39,9 +39,9 @@ not replace certified safety testing or regulatory approval.
   (<https://github.com/BulyK47/battery-datasets>), license **CC BY 4.0**.
 - **Verified coverage:** 10 LiFePO4 battery units (`BATT_001`–`BATT_010`), 20 CSV files
   (10 charge + 10 discharge), 60 timestamp–voltage curves, 703,657 non-null measurement pairs.
-- **Provenance:** imported records are cell/unit-level measurements, not real enterprise pack
-  telemetry. Pack assembly, assignment, leasing, maintenance, transfer, and recycling events are
-  **synthetic** and must carry `data_origin = synthetic`.
+- **Provenance:** the integrated snapshot stores 60 public reference-curve records with file and column
+  locators. The 1,000 cell identities, 6,000 diagnostic samples, and business events are synthetic.
+  The original measurement pairs remain in the public source files.
 - **Raw data is not committed.** See `data/README.md` and `docs/DATA_AUDIT.md`.
 
 > 公开数据为电芯级充放电电压曲线（CC BY 4.0）；机组装配、租赁、运维等操作数据为合成数据并标注
@@ -58,12 +58,15 @@ not replace certified safety testing or regulatory approval.
 ├── .env.example                  # connection template (no credentials)
 ├── docs/
 │   ├── DEVELOPMENT_PLAN.md       # workflow, milestones, gates, work division
+│   ├── RELATIONAL_MODEL.md       # 27-table relational model: keys, FDs, 3NF, constraints
 │   ├── README.md                 # document index
 │   ├── PROJECT_CONTEXT.md        # scope, users, MVP boundary
 │   ├── DBMS_CLASSIFICATION.md    # course classification and DBMS rationale
 │   ├── DATA_AUDIT.md             # acquisition and quality checks
 │   ├── DECISIONS.md              # locked design decisions
 │   ├── NEXT.md                   # requirements and implementation backlog
+│   ├── POSTGRES_RULES.md         # SQLite trigger → PostgreSQL rule migration
+│   ├── POSTGRES_RUNBOOK.md       # rebuild, verification and upgrade instructions
 │   ├── 2026-11-*.md              # module-4 ER, requirements, relational, data notes
 │   ├── diagrams/                 # module-4 ER/EER sources and merge draft
 │   └── archive/2026-10/          # historical discussion and source analysis
@@ -74,7 +77,8 @@ not replace certified safety testing or regulatory approval.
 │   ├── validate_public_battery_data.py
 │   ├── generate_section4_data.py
 │   ├── validate_section4_data.py
-│   └── merge_section4_data.py
+│   ├── merge_section4_data.py
+│   └── pg_*.py                   # import, validate, view/query/integrity checks
 └── data/
     ├── README.md                 # provenance, license, snapshots
     ├── raw/                      # public curves (git-ignored, local only)
@@ -111,11 +115,13 @@ not replace certified safety testing or regulatory approval.
   now provide four diagram views and editable draw.io. Source XOR, temporal composition,
   inspection evidence and maintenance inheritance are explicit review proposals;
   cross-module ownership and eligibility-evidence links still need merge review.
-- **High-volume measurements:** loaded into a technical/staging table (e.g. `DiagnosticMeasurement`)
-  and summarized into `DiagnosticTest`.
+- **Diagnostic evidence:** `TestMeasurement` stores synthetic test points. Two reference-curve
+  tables link to the public source columns and provide duration summaries.
 - **Design flow:** requirement analysis → ER/EER → logical mapping to 3NF → PostgreSQL DDL with keys,
   FKs, checks, uniqueness, and documented indexes → reproducible import with provenance → demo
   queries and at least one transaction/concurrency scenario.
+- **Relational model:** the 27-table mapping, candidate keys, functional dependencies, normalization
+  trade-offs and constraint inventory are consolidated in [docs/RELATIONAL_MODEL.md](docs/RELATIONAL_MODEL.md).
 - **Out of scope:** blockchain, real payments/ROI, cross-border supply-chain optimization, a full
   compliance engine, or ML-heavy battery prognosis.
 

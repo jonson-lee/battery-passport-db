@@ -90,7 +90,9 @@ The source does not provide real enterprise records for:
 
 Those operational records will be synthetic and explicitly labelled. No report or presentation may imply that they came from the public experimental source or from a real company.
 
-## Data-to-database mapping
+## Initial data-to-database mapping
+
+The delivered snapshot stores public reference-curve locators and duration summaries. Its battery identities and diagnostic points are synthetic. See the [implementation runbook](POSTGRES_RUNBOOK.md) for the delivery data boundary.
 
 | Source content | Target database area | Origin |
 |---|---|---|
